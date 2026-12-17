@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rang Boutique Shop Assistant Demo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,sans-serif;background:#fff;color:#222}
+#app{max-width:520px;margin:auto;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{padding:12px 16px;border-bottom:1px solid #eee}
+header b{font-size:18px}header small{display:block;color:#777}
+#log{flex:1;overflow:auto;padding:14px}
+.msg{margin:0 0 10px;padding:9px 13px;border-radius:14px;max-width:85%;width:fit-content}
+.bot{background:#f4f2f3}.me{background:#a3245f;color:#fff;margin-left:auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.card{border:1px solid #eee;border-radius:12px;overflow:hidden}
+.card svg{display:block;width:100%;height:110px;background:#faf7f8}
+.card div{padding:8px 10px;font-size:13px}.card span{color:#777;display:block}
+#chips{display:flex;gap:8px;overflow:auto;padding:8px 14px}
+#chips button{white-space:nowrap;border:1px solid #a3245f;background:#fff;color:#222;border-radius:10px;padding:8px 12px;font:inherit}
+form{display:flex;gap:8px;padding:8px 14px 14px}
+input{flex:1;min-width:0;border:1px solid #a3245f;border-radius:24px;padding:12px 16px;font:inherit}
+form button{border:0;border-radius:24px;background:#a3245f;color:#fff;padding:0 18px;font:inherit}
+</style></head><body>
+<div id="app">
+<header><b>Rang Boutique</b><small>Demo shop · sample products and prices</small></header>
+<div id="log" aria-live="polite"></div>
+<div id="chips"></div>
+<form id="f"><input id="q" placeholder="Try: blue kurti under 1000" autocomplete="off"><button>Send</button></form>
+</div>
+<script>
+const COLORS={blue:["#2f5fb3","neela","neeli","nila","nili","navy"],red:["#c0262d","laal","lal","maroon"],black:["#222","kala","kaala","kali","kaali"],white:["#e9e6e0","safed","safaid"],green:["#2e7d4f","hara","hari"],yellow:["#e3a812","peela","peeli","pila","pili","mustard"],pink:["#d9548a","gulabi"]};
+const CATS={kurti:["kurtis","kurtee"],saree:["sarees","sari","saris","sadi","saadi"],dress:["dresses","gown","frock"],shirt:["shirts"],jeans:["jean","denim"],dupatta:["dupattas","chunni","chunri"]};
+const P=[];
+[["kurti","Cotton Kurti","blue",799,"daily"],["kurti","Printed Kurti","blue",999,"office"],["kurti","Festive Kurti","blue",1699,"festive"],["kurti","Cotton Kurti","pink",749,"daily"],["kurti","Chikankari Kurti","white",1299,"office"],["kurti","Bandhani Kurti","red",1199,"festive"],["kurti","A-line Kurti","yellow",899,"daily"],["kurti","Straight Kurti","black",949,"office"],
+["saree","Cotton Saree","green",1199,"daily"],["saree","Silk Saree","red",2999,"wedding"],["saree","Georgette Saree","pink",1799,"festive"],["saree","Chiffon Saree","blue",1499,"office"],["saree","Banarasi Saree","yellow",3499,"wedding"],["saree","Party Saree","black",2299,"party"],
+["dress","Maxi Dress","black",1399,"party"],["dress","Summer Dress","yellow",999,"daily"],["dress","Wrap Dress","red",1599,"party"],["dress","Anarkali Gown","green",2499,"wedding"],["dress","Cotton Dress","white",1099,"daily"],
+["shirt","Linen Shirt","white",1299,"office"],["shirt","Linen Shirt","blue",1399,"office"],["shirt","Casual Shirt","green",899,"daily"],["shirt","Formal Shirt","black",1199,"office"],["shirt","Checked Shirt","red",849,"daily"],
+["jeans","Straight Jeans","blue",1499,"daily"],["jeans","Slim Jeans","black",1599,"daily"],["jeans","Wide Leg Jeans","white",1799,"party"],
+["dupatta","Bandhani Dupatta","red",499,"festive"],["dupatta","Cotton Dupatta","white",349,"daily"],["dupatta","Silk Dupatta","green",899,"wedding"]]
+.forEach(([cat,name,color,price,use],i)=>P.push({cat,name,color,price,use,sizes:cat==="saree"||cat==="dupatta"?["free"]:i%3?["s","m","l","xl"]:["m","l","xxl"]}));
+const USES={daily:["daily","casual","roz"],office:["office","work","formal"],festive:["festive","festival","diwali","navratri"],wedding:["wedding","shaadi","shadi"],party:["party"]};
+
+function find(map,words){for(const k in map){const alts=[k,...map[k].filter(a=>a[0]!=="#")];if(words.some(w=>alts.includes(w)))return k}return null}
+function parse(text){
+  let t=text.toLowerCase().replace(/(\d),(\d)/g,"$1$2").replace(/(\d+(?:\.\d+)?)\s*k\b/g,(m,n)=>n*1000);
+  const f={};let m;
+  if(m=t.match(/(?:between\s*)?(\d{3,5})\s*(?:-|to|and|se)\s*(\d{3,5})/)){f.min=+m[1];f.max=+m[2]}
+  else if(m=t.match(/(?:above|over|more than)\s*(?:rs\.?|₹)?\s*(\d{3,5})|(\d{3,5})\s*(?:se\s*(?:upar|zyada|jyada)|\+)/))f.min=+(m[1]||m[2]);
+  else if(m=t.match(/(\d{3,5})/))f.max=+m[1];
+  const words=t.split(/[^a-z]+/);
+  const c=find(COLORS,words),k=find(CATS,words),u=find(USES,words);
+  if(c)f.color=c;if(k)f.cat=k;if(u)f.use=u;
+  if(m=t.match(/(?:size\s*)(xxl|xl|s|m|l)\b|\b(xxl|xl)\b|\b(s|m|l)\s*size/))f.size=m[1]||m[2]||m[3];
+  f.cheaper=/cheap|sasta|saste|sasti|budget|low price|kam price/.test(t);
+  return f;
+}
+let last={};
+function answer(text){
+  const t=text.toLowerCase();
+  if(/return|exchange|refund|deliver|shipping|cod\b|cash on|track|order|address|timing/.test(t))
+    return{reply:"This is a demo, so I don't have the shop's delivery, return or order details. A real shop's rules would be added here.",items:[]};
+  const f=parse(text);
+  const has=f.cat||f.color||f.use||f.size||f.min||f.max||f.cheaper;
+  if(!has){
+    if(/^\s*(hi|hello|hey|namaste)\b/.test(t))return{reply:"Namaste! Tell me the item, colour and budget. For example: red saree under 3000.",items:[]};
+    return{reply:"Sorry, I didn't understand that. Try an item (kurti, saree, dress, shirt, jeans, dupatta), a colour or a budget.",items:[]};
+  }
+  const q=f.cat&&f.cat!==last.cat?{...f}:{...last,...f};
+  if(f.min&&!f.max)delete q.max;
+  if(f.max&&!f.min)delete q.min;
+  last=q;
+  let items=P.filter(p=>(!q.cat||p.cat===q.cat)&&(!q.color||p.color===q.color)&&(!q.use||p.use===q.use)&&(!q.size||p.sizes.includes(q.size)||p.sizes[0]==="free")&&(!q.min||p.price>=q.min)&&(!q.max||p.price<=q.max));
+  items.sort((a,b)=>a.price-b.price);
+  if(f.cheaper)items=items.slice(0,2);
+  const label=[q.color,q.use,q.cat||"item",q.size&&"size "+q.size.toUpperCase(),q.min&&"from ₹"+q.min,q.max&&"up to ₹"+q.max].filter(Boolean).join(", ");
+  if(items.length)return{reply:(f.cheaper?"Lowest priced":"Found "+items.length)+" for: "+label,items:items.slice(0,6)};
+  const near=P.filter(p=>q.cat?p.cat===q.cat:q.color?p.color===q.color:true).sort((a,b)=>a.price-b.price).slice(0,4);
+  return{reply:"Nothing matches: "+label+". Here are some other options.",items:near};
+}
+
+const SHAPES={kurti:"M38 12h24l18 18-10 10-6-6 8 56H28l8-56-6 6-10-10z",saree:"M36 10h22l8 30 14 50H22l12-52zM58 10l18 14-10 40z",dress:"M40 10h20l-2 28 20 52H22l20-52z",shirt:"M36 14h28l22 16-8 14-10-6v48H32V38l-10 6-8-14z",jeans:"M32 10h36l6 80H56l-6-52-6 52H26z",dupatta:"M20 16c30-12 30 24 60 8v62c-30 16-30-20-60-8z"};
+function add(cls,text){const d=document.createElement("div");d.className="msg "+cls;d.textContent=text;log.appendChild(d);return d}
+function send(text){
+  if(!text.trim())return;
+  add("me",text);
+  const r=answer(text),b=add("bot",r.reply);
+  if(r.items.length){const g=document.createElement("div");g.className="grid";
+    g.innerHTML=r.items.map(p=>`<div class="card"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SHAPES[p.cat]}" fill="${COLORS[p.color][0]}" stroke="#999"/></svg><div><b>${p.name}</b><span>${p.color} · ${p.sizes.join("/").toUpperCase()}</span>₹${p.price}</div></div>`).join("");
+    log.appendChild(g)}
+  log.scrollTop=b.offsetTop-log.offsetTop-60;
+}
+f.onsubmit=e=>{e.preventDefault();send(q.value);q.value=""};
+["Blue kurti under 1000","Shaadi ke liye saree","Linen shirt","Laal dupatta"].forEach(s=>{const b=document.createElement("button");b.type="button";b.textContent=s;b.onclick=()=>send(s);chips.appendChild(b)});
+add("bot","Namaste! I'm the shop assistant. What are you looking for? You can type in English or Hinglish.");
+</script></body></html>
